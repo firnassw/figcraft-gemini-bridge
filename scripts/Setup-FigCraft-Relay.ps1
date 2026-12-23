@@ -5,33 +5,34 @@
   Satu jalan: cek Node + npm install, login Cloudflare, minta
   ADMIN_PASSWORD sekali (tersembunyi), generate CLIENT_TOKEN dan
   SESSION_SECRET acak di memori, upload ketiganya sebagai secret
-  Worker, deploy, verifikasi /health, lalu tulis config client lokal.
+  Worker, deploy, verifikasi ke relay-nya langsung, lalu tulis config
+  client lokal.
 
   Secret tidak pernah ditampilkan, tidak ditulis ke file/chat/log.
   CLIENT_TOKEN hanya hidup di secret Cloudflare + config lokal.
   ADMIN_PASSWORD hanya di kepala/password manager user + secret
   Cloudflare. Pemakaian berikutnya cukup Start/Stop satu klik.
 
-  Setup ulang aman: config yang sudah ada tidak ditimpa tanpa
-  konfirmasi. Alamat relay sama, jadi connector Gemini lama tetap
-  menunjuk tempat yang benar; config baru wajib dipakai client
-  lokal (token lama mati). SESSION_SECRET yang sudah ada tidak
-  diganti supaya sesi OAuth Gemini tidak putus, kecuali terbukti
-  kosong lewat /health.
+  Setup ulang = ganti kunci. Config yang sudah ada tidak ditimpa tanpa
+  konfirmasi, dan alamat relay tetap sama, tapi semua akses lama mati:
+  token client lama dan sesi Gemini yang sudah connect. Gemini cukup
+  approve ulang sekali dengan password baru.
+
+.PARAMETER AdminPassword
+  Lewati pertanyaan password (untuk otomatisasi/tes). Kosongkan untuk
+  pemakaian biasa.
 #>
 [CmdletBinding()]
-param()
+param([securestring]$AdminPassword)
 
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $PSScriptRoot
 $ConfigFile = Join-Path $Root 'client\relay-client.config.json'
 $LocalMcpUrl = 'http://127.0.0.1:8080/mcp-relay-local'
-$SecretNames = @('ADMIN_PASSWORD', 'CLIENT_TOKEN', 'SESSION_SECRET')
 
 $script:Step = 'mulai'
 $script:UploadedSecrets = @()
-$script:SkippedSessionSecret = $false
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
 function Write-Warn2([string]$Text) { Write-Host "    $Text" -ForegroundColor Yellow }
@@ -43,10 +44,10 @@ function New-RandomSecret {
     return [Convert]::ToBase64String($bytes)
 }
 
-# Jalankan perintah wrangler dengan stdin persis $StdinValue (tanpa
-# newline tambahan, tanpa file sementara berisi secret). Output
-# ditangkap; secret tidak pernah masuk output.
-function Invoke-WranglerWithStdin([string[]]$Arguments, [string]$StdinValue) {
+# Jalankan wrangler dengan stdin persis $StdinValue (tanpa newline
+# tambahan, tanpa file sementara berisi secret). Output ditangkap;
+# secret tidak pernah masuk output.
+function Invoke-Wrangler([string[]]$Arguments, [string]$StdinValue = '') {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'cmd.exe'
     $psi.Arguments = '/c npx.cmd wrangler ' + ($Arguments -join ' ')
@@ -59,7 +60,7 @@ function Invoke-WranglerWithStdin([string[]]$Arguments, [string]$StdinValue) {
     $proc = [System.Diagnostics.Process]::Start($psi)
     $outTask = $proc.StandardOutput.ReadToEndAsync()
     $errTask = $proc.StandardError.ReadToEndAsync()
-    $proc.StandardInput.Write($StdinValue)
+    if ($StdinValue) { $proc.StandardInput.Write($StdinValue) }
     $proc.StandardInput.Close()
     $proc.WaitForExit()
     return [pscustomobject]@{
@@ -68,40 +69,20 @@ function Invoke-WranglerWithStdin([string[]]$Arguments, [string]$StdinValue) {
     }
 }
 
-function Invoke-WranglerCapture([string[]]$Arguments) {
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = 'cmd.exe'
-    $psi.Arguments = '/c npx.cmd wrangler ' + ($Arguments -join ' ')
-    $psi.WorkingDirectory = $Root
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardInput = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.CreateNoWindow = $true
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    $outTask = $proc.StandardOutput.ReadToEndAsync()
-    $errTask = $proc.StandardError.ReadToEndAsync()
-    $proc.StandardInput.Close()
-    $proc.WaitForExit()
-    return [pscustomobject]@{
-        ExitCode = $proc.ExitCode
-        Output   = $outTask.Result + $errTask.Result
+# Windows PowerShell menulis stdin program lain dengan encoding konsol.
+# Sesudah "chcp 65001" (di .bat) itu UTF-8 dengan BOM: tiga byte ekstra
+# ikut masuk ke depan setiap secret, dan token/password tidak pernah
+# cocok. Encoding dibaca saat proses dimulai, jadi diatur di sini.
+function Set-StdinWithoutBom {
+    try { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+    if ([Console]::InputEncoding.GetPreamble().Length -gt 0) {
+        throw 'Encoding konsol tidak bisa diatur, secret bisa rusak saat dikirim. Jalankan Setup lewat Setup-FigCraft-Relay.bat.'
     }
-}
-
-function Get-SecretNames {
-    $result = Invoke-WranglerCapture @('secret', 'list')
-    if ($result.ExitCode -ne 0) { return @() }
-    $names = @()
-    foreach ($name in $SecretNames) {
-        if ($result.Output -match [regex]::Escape($name)) { $names += $name }
-    }
-    return $names
 }
 
 function Send-Secret([string]$Name, [string]$Value) {
     if (-not $Value) { throw "Nilai secret $Name kosong sebelum upload. Setup berhenti, tidak ada secret kosong yang dikirim." }
-    $result = Invoke-WranglerWithStdin @('secret', 'put', $Name) $Value
+    $result = Invoke-Wrangler @('secret', 'put', $Name) $Value
     if ($result.ExitCode -ne 0 -or $result.Output -notmatch 'Success') {
         throw "Upload secret $Name gagal. Output wrangler: $($result.Output.Trim())"
     }
@@ -109,18 +90,26 @@ function Send-Secret([string]$Name, [string]$Value) {
     Write-Host "    Secret $Name terupload."
 }
 
-function Test-RelayHealth([string]$RelayUrl) {
-    foreach ($attempt in 1..6) {
-        try {
-            $health = Invoke-RestMethod -Uri "$RelayUrl/health" -TimeoutSec 15
-            if ($health.ok -eq $true) { return $true }
-        } catch { }
-        if ($attempt -lt 6) { Start-Sleep -Seconds 5 }
+# Status HTTP saja, termasuk 4xx/5xx. 0 = tidak tersambung.
+function Get-HttpStatus([hashtable]$Request) {
+    try {
+        return [int](Invoke-WebRequest @Request -UseBasicParsing -TimeoutSec 15).StatusCode
+    } catch {
+        if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }
+        return 0
     }
-    return $false
 }
 
-$adminPassword = $null
+# Ulangi sampai status yang diharapkan muncul. Mengembalikan status terakhir.
+function Wait-HttpStatus([hashtable]$Request, [int]$Expected, [int]$Attempts) {
+    foreach ($attempt in 1..$Attempts) {
+        $status = Get-HttpStatus $Request
+        if ($status -eq $Expected -or $attempt -eq $Attempts) { return $status }
+        Start-Sleep -Seconds 5
+    }
+}
+
+$plainPassword = $null
 $clientToken = $null
 $sessionSecret = $null
 
@@ -137,10 +126,9 @@ try {
     if (Test-Path $ConfigFile) {
         try { $oldConfig = Get-Content $ConfigFile -Raw | ConvertFrom-Json } catch { }
         Write-Step 'Config client sudah ada'
-        Write-Warn2 'Setup ulang akan mengganti CLIENT_TOKEN dan ADMIN_PASSWORD.'
-        Write-Warn2 'Alamat relay tetap sama, connector Gemini lama tetap menunjuk'
-        Write-Warn2 'tempat yang benar, tapi client lokal wajib pakai config baru'
-        Write-Warn2 '(token lama mati). Gemini mungkin minta approve ulang.'
+        Write-Warn2 'Setup ulang mengganti password dan semua token. Alamat relay'
+        Write-Warn2 'tetap sama, tapi akses lama mati: Gemini wajib approve ulang'
+        Write-Warn2 'sekali dengan password baru.'
         $answer = (Read-Host '    Lanjut setup ulang? (y/n)').Trim().ToLower()
         if ($answer -ne 'y') {
             Write-Host 'Setup dibatalkan. Config lama tidak diubah.'
@@ -178,13 +166,13 @@ try {
     Write-Step 'Cek login Cloudflare'
     Push-Location $Root
     try {
-        $whoami = Invoke-WranglerCapture @('whoami')
+        $whoami = Invoke-Wrangler @('whoami')
         if ($whoami.ExitCode -ne 0 -or $whoami.Output -match 'not authenticated|not logged in') {
             Write-Host '    Belum login. Browser akan terbuka untuk login Cloudflare.'
             Write-Host '    Selesaikan login di browser, lalu kembali ke sini.'
             & npx.cmd wrangler login
             if ($LASTEXITCODE -ne 0) { throw 'Login Cloudflare gagal/batal. Jalankan Setup lagi untuk mengulang.' }
-            $whoami = Invoke-WranglerCapture @('whoami')
+            $whoami = Invoke-Wrangler @('whoami')
             if ($whoami.ExitCode -ne 0 -or $whoami.Output -match 'not authenticated|not logged in') {
                 throw 'Sesudah login, wrangler tetap belum terautentikasi. Jalankan Setup lagi.'
             }
@@ -198,7 +186,11 @@ try {
         Write-Host '    Simpan di password manager. Tidak ditampilkan, tidak'
         Write-Host '    ditulis ke file mana pun oleh script ini.'
         $attempts = 0
-        while (-not $adminPassword) {
+        if ($AdminPassword) {
+            $plainPassword = (New-Object System.Net.NetworkCredential '', $AdminPassword).Password
+            if ($plainPassword.Length -lt 8) { throw 'Password admin minimal 8 karakter.' }
+        }
+        while (-not $plainPassword) {
             $attempts++
             if ($attempts -gt 3) { throw 'Password tidak cocok tiga kali. Jalankan Setup lagi.' }
             $secure1 = Read-Host '    Password admin baru' -AsSecureString
@@ -217,7 +209,7 @@ try {
             } elseif ($plain1 -ne $plain2) {
                 Write-Warn2 'Tidak cocok, ulangi.'
             } else {
-                $adminPassword = $plain1
+                $plainPassword = $plain1
             }
             $plain1 = $null; $plain2 = $null
         }
@@ -225,14 +217,24 @@ try {
         # --- Deploy dulu: Worker tercipta, alamat tetap didapat ---
         $script:Step = 'deploy relay'
         Write-Step 'Deploy relay ke Cloudflare'
-        $deployOut = & npx.cmd wrangler deploy 2>&1 | Tee-Object -Variable deployLines
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Deploy gagal. Baca pesan wrangler di atas, perbaiki, lalu jalankan Setup lagi.'
+        # Tanpa redirect: pesan wrangler terlihat, dan akun Cloudflare baru
+        # bisa menjawab pertanyaan nama subdomain workers.dev. Alamatnya
+        # dibaca dari file laporan wrangler.
+        $deployReport = [System.IO.Path]::GetTempFileName()
+        $env:WRANGLER_OUTPUT_FILE_PATH = $deployReport
+        try {
+            & npx.cmd wrangler deploy
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Deploy gagal. Baca pesan wrangler di atas, perbaiki, lalu jalankan Setup lagi.'
+            }
+            $deployText = [string](Get-Content $deployReport -Raw)
+        } finally {
+            Remove-Item Env:\WRANGLER_OUTPUT_FILE_PATH
+            Remove-Item $deployReport -Force -ErrorAction SilentlyContinue
         }
-        $deployText = ($deployLines | Out-String)
         $relayUrl = $null
-        if ($deployText -match 'https://[A-Za-z0-9.-]+\.workers\.dev') {
-            $relayUrl = $Matches[0]
+        if ($deployText -match '[A-Za-z0-9.-]+\.workers\.dev') {
+            $relayUrl = 'https://' + $Matches[0]
         } elseif ($oldConfig -and [string]$oldConfig.relayUrl -match '^https://[A-Za-z0-9.-]+\.workers\.dev$') {
             $relayUrl = [string]$oldConfig.relayUrl
         } else {
@@ -248,45 +250,40 @@ try {
         # --- Secret: generate di memori, upload lewat stdin ---
         $script:Step = 'upload secret'
         Write-Step 'Upload secret relay'
-        $existingSecrets = Get-SecretNames
+        Set-StdinWithoutBom
         $clientToken = New-RandomSecret
-        Send-Secret 'ADMIN_PASSWORD' $adminPassword
+        $sessionSecret = New-RandomSecret
+        Send-Secret 'ADMIN_PASSWORD' $plainPassword
+        Send-Secret 'SESSION_SECRET' $sessionSecret
+        # Terakhir: begitu token ini diterima relay, dua di atas pasti aktif.
         Send-Secret 'CLIENT_TOKEN' $clientToken
-        if ($existingSecrets -contains 'SESSION_SECRET') {
-            # Jangan ganti: sesi OAuth Gemini yang sudah connect tetap
-            # hidup. Kalau ternyata kosong, /health di bawah gagal dan
-            # secret ini digenerate ulang di sana.
-            $script:SkippedSessionSecret = $true
-            Write-Host '    SESSION_SECRET sudah ada, dipertahankan.'
-        } else {
-            $sessionSecret = New-RandomSecret
-            Send-Secret 'SESSION_SECRET' $sessionSecret
-        }
 
-        # Verifikasi nama secret ada, tanpa menampilkan nilai.
-        $script:Step = 'verifikasi secret'
-        $namesNow = Get-SecretNames
-        $missing = $SecretNames | Where-Object { $namesNow -notcontains $_ }
-        if ($missing) {
-            throw "Secret belum lengkap di Cloudflare: $($missing -join ', ') tidak muncul di secret list. Jalankan Setup lagi."
+        # --- Bukti: relay menerima token dan password yang barusan dibuat ---
+        # /health saja tidak cukup, tetap hijau walau isi secret rusak.
+        $script:Step = 'verifikasi relay'
+        Write-Step 'Verifikasi relay'
+        Write-Host '    Subdomain workers.dev baru bisa butuh beberapa menit.'
+        $status = Wait-HttpStatus @{ Uri = "$relayUrl/health" } 200 36
+        if ($status -ne 200) {
+            throw "Relay di $relayUrl belum menjawab sehat di /health (status $status). Config belum ditulis. Tunggu beberapa menit lalu jalankan Setup lagi."
         }
-        Write-Host '    Ketiga secret ada di Cloudflare.'
-
-        # --- Health: bukti secret tidak kosong ---
-        $script:Step = 'verifikasi /health'
-        Write-Step 'Verifikasi relay hidup'
-        if (-not (Test-RelayHealth $relayUrl)) {
-            if ($script:SkippedSessionSecret) {
-                Write-Warn2 'Relay belum sehat, SESSION_SECRET lama mungkin kosong. Digenerate ulang.'
-                $sessionSecret = New-RandomSecret
-                Send-Secret 'SESSION_SECRET' $sessionSecret
-                $script:SkippedSessionSecret = $false
-            }
-            if (-not (Test-RelayHealth $relayUrl)) {
-                throw "Relay di $relayUrl belum menjawab sehat di /health. Secret sudah terupload, config belum ditulis. Tunggu sebentar lalu jalankan Setup lagi."
-            }
+        # 426 = token benar, tinggal WebSocket. 401 = token ditolak.
+        $status = Wait-HttpStatus @{ Uri = "$relayUrl/ws/client"; Headers = @{ Authorization = "Bearer $clientToken" } } 426 12
+        if ($status -ne 426) {
+            throw "Relay tidak menerima CLIENT_TOKEN yang barusan diupload (status $status). Config belum ditulis. Jalankan Setup lagi."
         }
-        Write-Host '    Relay sehat.'
+        # Paling banyak 3 percobaan: relay mengunci sesudah 5 password salah.
+        $status = Wait-HttpStatus @{
+            Uri = "$relayUrl/oauth/token"; Method = 'Post'
+            Body = @{ grant_type = 'client_credentials'; client_id = 'figcraft'; client_secret = $plainPassword }
+        } 200 3
+        if ($status -eq 429) {
+            Write-Warn2 'Password belum bisa dicek: relay sedang terkunci karena terlalu'
+            Write-Warn2 'banyak password salah. Tunggu 15 menit sebelum connect Gemini.'
+        } elseif ($status -ne 200) {
+            throw "Relay tidak menerima password admin yang barusan diupload (status $status). Config belum ditulis. Jalankan Setup lagi."
+        }
+        Write-Host '    Relay sehat dan menerima kunci baru.'
 
         # --- Config client lokal, otomatis ---
         $script:Step = 'tulis config client'
@@ -309,7 +306,12 @@ try {
     Write-Host ' SETUP SELESAI. Tinggal connect Gemini sekali.' -ForegroundColor Green
     Write-Host '============================================================' -ForegroundColor Green
     Write-Host ''
-    Write-Host 'Connect Gemini (sekali saja):'
+    if ($oldConfig) {
+        Write-Host 'Connector Gemini yang lama: hubungkan ulang dan approve dengan'
+        Write-Host 'password baru. Kalau belum punya connector:'
+    } else {
+        Write-Host 'Connect Gemini (sekali saja):'
+    }
     Write-Host '  1. Gemini Web -> Setelan -> Kecerdasan Personal ->'
     Write-Host '     Aplikasi Terhubung -> + Kustom'
     Write-Host "  2. URL Server MCP: $relayUrl/mcp"
@@ -339,7 +341,7 @@ catch {
     exit 1
 }
 finally {
-    $adminPassword = $null
+    $plainPassword = $null
     $clientToken = $null
     $sessionSecret = $null
 }
