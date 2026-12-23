@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.runtime/
+.dev.vars
+client/relay-client.config.json
+client-token.local.txt
+admin-password.local.txt
+*.local.txt
+*.log
