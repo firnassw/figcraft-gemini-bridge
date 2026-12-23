@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>figcraft-gemini-bridge</title>
+<meta name="description" content="Sambungkan Gemini Web ke FigCraft di laptop Windows kamu. Gemini hanya bisa menyentuh satu dokumen yang kamu pilih.">
+<meta property="og:title" content="Desain di FigCraft, tinggal minta ke Gemini">
+<meta property="og:description" content="Sambungkan Gemini Web ke FigCraft di laptop Windows kamu. Gemini hanya bisa menyentuh satu dokumen yang kamu pilih.">
+<meta property="og:image" content="https://firnassw.github.io/figcraft-gemini-bridge/img/bagikan.jpg">
+<meta property="og:url" content="https://firnassw.github.io/figcraft-gemini-bridge/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00d68f">
+<link rel="icon" href="img/ikon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="lompat" href="#coba">Langsung ke isi</a>
+
+<main>
+
+<!-- Satu tanda pagar besar. Saat digulir garisnya bergerak: judul, lalu sembilan dokumen, lalu video. -->
+<section class="adegan" id="awal">
+  <div class="layar" id="layar">
+    <div class="luar" style="--k:0;--b:0;--o:100% 82%"><img src="img/dok/buku.webp" width="960" height="640" alt=""></div>
+    <div class="luar" style="--k:1;--b:0;--o:50% 38%"><img src="img/dok/cuaca.webp" width="960" height="640" alt=""></div>
+    <div class="luar" style="--k:2;--b:0"><img src="img/dok/tiket.webp" width="960" height="640" alt=""></div>
+    <div class="luar" style="--k:0;--b:1;--o:14% 50%"><img src="img/dok/menu.webp" width="960" height="640" alt=""></div>
+    <div class="luar" style="--k:2;--b:1;--o:6% 50%"><img src="img/dok/poster.webp" width="960" height="640" alt=""></div>
+    <div class="luar bawah" style="--k:0;--b:2;--o:0 0"><img src="img/dok/kalender.webp" width="960" height="640" alt=""></div>
+    <div class="luar bawah" style="--k:1;--b:2"><img src="img/dok/musik.webp" width="960" height="640" alt=""></div>
+    <div class="luar bawah" style="--k:2;--b:2;--o:0 6%"><img src="img/dok/grafik.webp" width="960" height="640" alt=""></div>
+
+    <div class="tengah" id="tengah">
+      <div class="hp" id="hp"><img src="img/kopi-11.webp" width="640" height="1194" alt="Layar pesan kopi yang dibuat Gemini di FigCraft: dua menu, total Rp40.000, dan tombol Pesan sekarang."></div>
+      <div class="film" id="film">
+        <video id="v" controls playsinline preload="metadata" poster="img/video.jpg" width="1920" height="1080" aria-label="Video tutorial, 3 menit 53 detik, tanpa suara">
+          <source src="tutorial.mp4" type="video/mp4">
+        </video>
+        <div class="bab" id="bab" role="group" aria-label="Bab video"></div>
+      </div>
+    </div>
+
+    <h1><span class="kiri">Desain di FigCraft,</span> <span class="kanan">tinggal minta ke Gemini</span></h1>
+    <div class="info" id="info">
+      <p>Sambungkan Gemini Web ke FigCraft di laptop Windows kamu. Gemini hanya bisa menyentuh satu dokumen yang kamu pilih.</p>
+      <noscript><a href="tutorial.mp4">Tonton video tutorial</a></noscript>
+    </div>
+    <div class="aksi" id="aksi">
+      <a class="tombol" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
+      <a class="tombol polos" href="#video">Tonton tutorial</a>
+    </div>
+
+    <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
+
+    <div class="papan" id="papan">
+      <h2>Gemini cuma bisa di kotak tengah</h2>
+      <p>Kamu pilih satu dokumen. Yang lain ada di luar pagar.</p>
+    </div>
+    <div class="kursor" id="gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div>
+    <b class="tolak" id="tolak" aria-hidden="true">Ditolak</b>
+  </div>
+  <span class="jangkar" id="video"></span>
+  <header>
+    <a class="nama" href="#awal">figcraft-gemini-bridge</a>
+    <nav aria-label="Bagian halaman">
+      <a href="#coba">Coba</a>
+      <a href="#pasang">Pasang</a>
+      <a href="#macet">Bantuan</a>
+      <a href="https://github.com/firnassw/figcraft-gemini-bridge">GitHub</a>
+    </nav>
+  </header>
+</section>
+
+<section class="coba" id="coba">
+  <div class="teks">
+    <h2>Coba lewati pagarnya</h2>
+    <p>Pilih satu permintaan. Yang memutuskan di sini <a href="https://github.com/firnassw/figcraft-gemini-bridge/blob/main/client/guard-policy.mjs">kode pagar yang asli</a>, sama dengan yang jalan di laptopmu.</p>
+    <div class="minta" id="minta" role="group" aria-label="Contoh permintaan ke Gemini"></div>
+  </div>
+  <div class="hasil">
+    <div class="petak" id="petak" aria-hidden="true">
+      <img src="img/dok/buku.webp" alt=""><img src="img/dok/cuaca.webp" alt=""><img src="img/dok/tiket.webp" alt="">
+      <img src="img/dok/menu.webp" alt=""><span class="pilihan"><img src="img/kopi-11.webp" alt=""></span><img src="img/dok/poster.webp" alt="">
+      <img src="img/dok/kalender.webp" alt=""><img src="img/dok/musik.webp" alt=""><img src="img/dok/grafik.webp" alt="">
+      <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
+      <div class="kursor" id="gem2"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div>
+    </div>
+    <div aria-live="polite">
+      <p class="putusan" id="putusan"></p>
+      <p id="alasan"></p>
+      <pre id="kirim"></pre>
+    </div>
+  </div>
+</section>
+
+<section class="berkas" id="pasang">
+  <article class="setup">
+    <div class="tanda" aria-hidden="true"><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i></div>
+    <div class="kepala"><h2>Setup</h2><p>Klik dua kali <b>Setup-FigCraft-Relay.bat</b>. Cukup sekali di awal.</p></div>
+    <p class="siap"><b>Siapkan dulu:</b> Windows dengan FigCraft, <a href="https://nodejs.org">Node.js</a> 20 atau lebih baru, akun Cloudflare gratis, dan Gemini Web yang punya menu Aplikasi Terhubung.</p>
+    <ol>
+      <li>Download ZIP dari <a href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">halaman Releases</a>, lalu ekstrak. <button type="button" data-t="33">0:33</button></li>
+      <li>Jalankan Setup. Ia memasang relay di akun Cloudflare kamu dan meminta satu password admin. <button type="button" data-t="43">0:43</button></li>
+      <li>Salin alamat yang berakhiran /mcp begitu Setup selesai. <button type="button" data-t="75.5">1:15</button></li>
+      <li>Di Gemini Web: Setelan, Kecerdasan Personal, Aplikasi Terhubung, + Kustom. Tempel alamatnya, setujui dengan password tadi. <button type="button" data-t="84">1:24</button></li>
+    </ol>
+  </article>
+  <article class="start">
+    <div class="tanda" aria-hidden="true"><span><img src="img/kopi-11.webp" alt="" loading="lazy"></span><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i><div class="kursor"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div></div>
+    <div class="kepala"><h2>Start</h2><p>Klik dua kali <b>Start-FigCraft-Relay.bat</b> setiap mau dipakai.</p></div>
+    <ol>
+      <li>FigCraft terbuka. Ketik nomor dokumen yang boleh diedit, lalu tunggu SIAP. <button type="button" data-t="119">1:59</button></li>
+      <li>Di chat baru Gemini, ketik @ dan pilih konektor FigCraft. <button type="button" data-t="148">2:28</button></li>
+      <li>Tulis permintaanmu. Hasilnya langsung muncul di FigCraft. <button type="button" data-t="155">2:35</button></li>
+    </ol>
+  </article>
+  <article class="stop">
+    <div class="tanda" aria-hidden="true"><span><img src="img/kopi-11.webp" alt="" loading="lazy"></span><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i></div>
+    <div class="kepala"><h2>Stop</h2><p>Klik dua kali <b>Stop-FigCraft-Relay.bat</b> kalau sudah selesai.</p></div>
+    <ol>
+      <li>Gemini langsung tidak bisa mengedit lagi. <button type="button" data-t="194">3:14</button></li>
+      <li>FigCraft dan dokumenmu tetap terbuka.</li>
+      <li>Besok cukup Start lagi. Alamat dan konektornya tetap sama.</li>
+    </ol>
+  </article>
+</section>
+
+<section class="ingat">
+  <h2>Di dalam pagar, Gemini bebas</h2>
+  <div>
+    <p>Di dokumen yang kamu pilih, Gemini bisa mengubah hampir semuanya, termasuk menghapus. Mulai dengan dokumen percobaan, dan simpan salinannya.</p>
+    <p>Isi dokumen yang dibaca Gemini lewat relay di akun Cloudflare kamu sendiri. Jangan memakai relay milik orang lain.</p>
+    <p>Siapa pun yang tahu password admin bisa mengedit dokumen itu selama Start jalan. Kalau bocor, jalankan Setup lagi untuk menggantinya.</p>
+  </div>
+</section>
+
+<section class="macet" id="macet">
+  <h2>Kalau macet</h2>
+  <dl>
+    <div><dt>Windows memperingatkan file .bat</dt><dd>Pilih Run, atau More info lalu Run anyway.</dd></div>
+    <div><dt>Dokumen tidak ada di daftar Start</dt><dd>Buka dokumennya di FigCraft, lalu tekan Enter di jendela Start.</dd></div>
+    <div><dt>Edit ditolak sesudah FigCraft atau dokumennya ditutup</dt><dd>Stop, lalu Start lagi.</dd></div>
+    <div><dt>Gemini tidak bisa menyimpan dokumen baru</dt><dd>Simpan sekali sendiri di FigCraft.</dd></div>
+    <div><dt>Password salah 5 kali, relay terkunci</dt><dd>Tunggu 15 menit. Sesi yang sudah tersambung tetap jalan.</dd></div>
+    <div><dt>Lupa atau mau ganti password</dt><dd>Jalankan Setup lagi, lalu setujui ulang di Gemini.</dd></div>
+  </dl>
+</section>
+
+</main>
+
+<footer>
+  <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
+  <p>Gratis dan open source, lisensi MIT.</p>
+  <a href="https://github.com/firnassw/figcraft-gemini-bridge">Kode di GitHub</a>
+  <a href="https://github.com/firnassw/figcraft-gemini-bridge#readme">README (Inggris)</a>
+  <a href="#video">Tonton lagi videonya</a>
+  <a class="unduh" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
+  <a href="https://github.com/firnassw/figcraft-gemini-bridge/issues">Laporkan masalah</a>
+  <p>Semua contoh desain di halaman ini dibuat di FigCraft.</p>
+  <a href="#awal">Kembali ke atas</a>
+  <p>Proyek independen, bukan milik Google atau FigCraft.</p>
+</footer>
+
+<div class="kursor kamu" id="kamu" aria-hidden="true"><b>Kamu</b></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

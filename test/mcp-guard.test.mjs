@@ -1,7 +1,7 @@
 // Uji pagar satu dokumen (client/mcp-guard.mjs) dengan figcraft-cli dummy.
 // Jalankan: node test/mcp-guard.test.mjs
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,6 +176,10 @@ check('list-documents mengembalikan id + nama', docs.code === 0 && JSON.parse(do
 check('keluarannya ASCII saja', /^[\x20-\x7e\r\n]+$/.test(docs.out));
 docs = await listDocuments({ FIGCRAFT_CLI_PATH: join(dir, 'tidak-ada') });
 check('gagal dengan pesan kalau figcraft-cli tidak jalan', docs.code === 1 && /tidak bisa dijalankan/.test(docs.err));
+
+// --- situs memakai salinan aturan yang sama ---
+const text = (file) => readFileSync(join(root, file), 'utf8');
+check('docs/guard-policy.mjs sama dengan client/ (kalau gagal: salin ulang)', text('docs/guard-policy.mjs') === text('client/guard-policy.mjs'));
 
 console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);
 process.exit(failed ? 1 : 0);

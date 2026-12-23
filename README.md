@@ -2,6 +2,10 @@
 
 Edit one chosen FigCraft document from Gemini Web.
 
+**Website:** <https://firnassw.github.io/figcraft-gemini-bridge/> (Indonesian)
+
+[![Watch the tutorial, 3:53. On-screen text in Indonesian, no sound.](docs/img/tonton.jpg)](https://firnassw.github.io/figcraft-gemini-bridge/#video)
+
 You deploy a small relay to your own free Cloudflare account, connect
 Gemini to it once, and after that each session is one click: **Start**,
 pick the one document Gemini may touch, chat in Gemini, **Stop**.
@@ -177,6 +181,7 @@ client/guard-policy.mjs         what the guard allows
 client/list-documents.mjs       open documents, for the question in Start
 client/*.config.example.json    example config (copy, fill, never commit)
 test/                           relay, guard, and Windows script tests
+docs/                           website and tutorial video (GitHub Pages)
 wrangler.toml                   Worker name + Durable Object binding
 ```
 
