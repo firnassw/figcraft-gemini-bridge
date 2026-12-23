@@ -93,7 +93,7 @@ function global:Invoke-WebRequest {
 & "$PSScriptRoot\\scripts\\Setup-FigCraft-Relay.ps1" -AdminPassword (ConvertTo-SecureString $env:TES_PASSWORD -AsPlainText -Force)
 exit $LASTEXITCODE
 `);
-const setup = (input) => runCmd('chcp 65001 >nul & powershell.exe -NoProfile -ExecutionPolicy Bypass -File jalankan-setup.ps1', {
+const setup = (input) => runCmd('chcp 65001 >nul & set "PSModulePath=" & powershell.exe -NoProfile -ExecutionPolicy Bypass -File jalankan-setup.ps1', {
   input, env: { TES_STORE: store, TES_PASSWORD: PASSWORD, TES_RELAY: `http://127.0.0.1:${fakeRelay.address().port}` },
 });
 const configFile = join(work, 'client/relay-client.config.json');
@@ -129,7 +129,7 @@ public class Cli { public static int Main(string[] a) {
 '@
 `);
 copyFileSync(join(root, 'test/dummy-figcraft-cli.cjs'), join(figDir, 'cli.cjs'));
-r = await runCmd('powershell.exe -NoProfile -ExecutionPolicy Bypass -File buat-exe.ps1');
+r = await runCmd('set "PSModulePath=" & powershell.exe -NoProfile -ExecutionPolicy Bypass -File buat-exe.ps1');
 check('exe tiruan jadi', existsSync(join(figDir, 'figcraft.exe')) && existsSync(join(figDir, 'figcraft-cli.exe')), r.out);
 
 // ---------- relay asli (wrangler dev) ----------

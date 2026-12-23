@@ -36,8 +36,9 @@ chose.
 2. Double-click **`Setup-FigCraft-Relay.bat`**. It checks Node,
    installs dependencies, opens Cloudflare login if needed, asks for
    an admin password (hidden, never written to a file), deploys the
-   relay to your account, uploads the secrets, verifies the relay is
-   healthy, and writes the local client config for you.
+   relay to your account, uploads the secrets, checks that the relay
+   accepts them, and writes the local client config for you. On a new
+   Cloudflare account, wrangler asks you to pick a `workers.dev` name.
 3. Connect Gemini once: Gemini Web -> Settings -> Personal
    Intelligence -> Connected Apps -> **+ Custom**.
    - MCP server URL: the `https://figcraft-relay.<your-subdomain>.workers.dev/mcp`
@@ -45,39 +46,56 @@ chose.
    - Client ID / Client Secret: leave empty first. If Gemini refuses
      empty values, use Client ID `figcraft` and your admin password
      as the Client Secret.
-   - Approve on the relay page with your admin password.
+   - Approve on the relay page with your admin password. The page
+     names the address that gets access. If it shows a warning,
+     continue only if you recognise that address.
 
 ## Daily use
 
-1. Double-click **`Start-FigCraft-Relay.bat`** and enter the document
-   Gemini may edit (numeric id is safest). Start opens FigCraft,
-   the local gateway, and the relay client in order, then shows
-   `SIAP` (ready) with the allowed document.
-2. Open that document in FigCraft. In a new Gemini chat, type `@`,
-   pick the FigCraft connector, and ask for the edit.
+1. Double-click **`Start-FigCraft-Relay.bat`**. It opens FigCraft and
+   lists the documents open in it. If yours is missing, open it in
+   FigCraft and press Enter, then type its number. Start then runs the
+   local gateway and the relay client, and shows `SIAP` (ready) with
+   the allowed document.
+2. In a new Gemini chat, type `@`, pick the FigCraft connector, and
+   ask for the edit. Keep that document and FigCraft open. Save a new
+   document once yourself first, or Gemini cannot save it.
 3. When done, double-click **`Stop-FigCraft-Relay.bat`**. The client
    and gateway stop, Gemini can no longer edit, FigCraft stays open.
 
-If the local gateway dies mid-session, edits will break. Stop, then
-Start again from the beginning. Do not restart only one part.
+If the local gateway dies, or you close the document or FigCraft,
+edits are refused. Stop, then Start again from the beginning. Do not
+restart only one part.
+
+To skip the question, set `FIGCRAFT_ALLOWED_DOCUMENT` to the name of
+the document. Ids work too, but they change every time FigCraft opens.
 
 ## One-document guard
 
 `client/mcp-guard.mjs` sits between the gateway and FigCraft and
-checks every tool call:
+checks every message. The rules are in `client/guard-policy.mjs` and
+work as an allowlist: a tool or command that is not listed is refused,
+including ones a future FigCraft adds.
 
-- A call naming another document is rejected. A call with no
-  document is forced to the document you chose at Start, so
-  switching tabs in FigCraft does not move Gemini's target.
-- Nested `document` / `documentId` / `fileId` values inside
-  `run_command` and `batch` that point elsewhere are rejected too.
-- `open_file`, `pointer`, `key`, `type_text`, `inspect_ui`, and
-  `export` are disabled and hidden from Gemini's tool list.
-  `save_file` is forced to the allowed document.
+- Every call is forced to the document you chose at Start, so
+  switching tabs in FigCraft does not move Gemini's target. A call
+  that names another document is refused, also inside `run_command`
+  and `batch`.
+- Commands that leave the document are refused: open, close, new,
+  switching tabs, libraries on disk, plugins, collaboration, app
+  settings, exports.
+- File paths are refused, both reading and writing. Gemini sends
+  images and SVG as data instead, and `save_file` only saves the
+  document to its own file.
+- Tools that act on the window (`pointer`, `key`, `type_text`,
+  `inspect_ui`) and resources that read the front tab are off.
+- Pasting works only in the same batch as the copy, because the
+  clipboard may hold something from another document.
+- Closing FigCraft ends the session: ids start over when it reopens,
+  and the same id could then be a different document.
 
-Honest limit: the guard checks which document a call targets, not
-what the design commands inside that document do. Inside the allowed
-document, Gemini has the full FigCraft toolset.
+Honest limit: inside the allowed document Gemini can do almost
+anything, including deleting. Keep a copy of work you care about.
 
 ## Security
 
@@ -86,8 +104,13 @@ document, Gemini has the full FigCraft toolset.
   this at a relay someone else hosts for you.
 - Knowing the relay address is not enough: Gemini must pass OAuth
   with your admin password, and your laptop must present its client
-  token. A leaked password or token means full access while the
-  client is running. Rotate by re-running Setup.
+  token. After 5 wrong passwords from one address, or 50 in total, the
+  relay refuses new approvals for up to 15 minutes. Sessions that are
+  already connected keep working.
+- A leaked password or token means access to the allowed document
+  while the client is running. Re-run Setup to replace the password and
+  all tokens. That cuts off everything connected before, so approve
+  Gemini once more afterwards.
 - Secrets live only in Cloudflare and in
   `client/relay-client.config.json` on your machine. That file is
   git-ignored. Never commit it, screenshot it, or paste it in chat.
@@ -97,17 +120,22 @@ document, Gemini has the full FigCraft toolset.
 
 ## Status
 
-Proven on the author's Windows machine with real Gemini and FigCraft
-(2026-12-23): deploy once, connect once, Gemini created and edited
-text in the allowed document, editing another document was rejected
-by the guard, Stop made Gemini fail, and one-click Start/Stop works.
-Local tests: relay transport 22/22, guard 15/15 (`npm test` runs the
-transport test; the guard test is `node test/mcp-guard.test.mjs`).
+The first version was proven on the author's Windows machine with real
+Gemini and FigCraft (2026-12-23): deploy once, connect once, edit the
+allowed document, another document refused, one-click Start/Stop.
 
-Honest gaps: the one-click Setup script is new and has not yet been
-run end-to-end by a second person. The manual path below is the
-fallback if Setup fails. Gemini's custom apps menu depends on your
-account, region, and language; this bridge does not change that.
+`npm test` checks the guard and the relay. CI also runs Setup, Start,
+and Stop on Windows PowerShell 5.1 with a stand-in FigCraft and
+Cloudflare (`test/windows.test.mjs`).
+
+The bridge uses `figcraft-cli mcp --attach`, which FigCraft 0.21 marks
+as deprecated. If a later FigCraft removes it, Start says so and stops.
+
+Honest gaps: the one-click Setup script has not yet been run
+end-to-end against a new Cloudflare account by a second person. The
+manual path below is the fallback if Setup fails. Gemini's custom apps
+menu depends on your account, region, and language; this bridge does
+not change that.
 
 ## Manual setup (fallback)
 
@@ -129,6 +157,9 @@ empty secret. Then copy `client/relay-client.config.example.json` to
 `clientToken`, and `localMcpUrl`
 (`http://127.0.0.1:8080/mcp-relay-local`).
 
+Updating from an older version: run Setup again. The relay changed too,
+and Gemini needs one new approval.
+
 Extracting a newer ZIP over the old folder keeps your config and
 `node_modules`. Extracting to a new folder leaves them behind.
 
@@ -142,8 +173,10 @@ scripts/                        PowerShell behind the .bat files
 src/worker.js                   Cloudflare Worker + Durable Object + OAuth
 client/relay-client.mjs         local client (outbound WebSocket)
 client/mcp-guard.mjs            one-document guard (stdio MCP proxy)
+client/guard-policy.mjs         what the guard allows
+client/list-documents.mjs       open documents, for the question in Start
 client/*.config.example.json    example config (copy, fill, never commit)
-test/                           local relay and guard tests
+test/                           relay, guard, and Windows script tests
 wrangler.toml                   Worker name + Durable Object binding
 ```
 
