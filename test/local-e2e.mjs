@@ -4,6 +4,8 @@
 // session with the same token/connector. No Cloudflare account needed.
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +20,7 @@ if (process.env.NODE_USE_ENV_PROXY && !process.env.RELAY_E2E_CLEAN) {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RELAY = "http://127.0.0.1:18787";
+const ROTATED = "http://127.0.0.1:18788"; // same SESSION_SECRET, new password
 const ADMIN = "test-admin-password";
 const CLIENT_TOKEN = "test-client-token";
 const SESSION_SECRET = "test-session-secret";
@@ -59,11 +62,17 @@ function parseSse(text) {
 async function main() {
   console.log("Starting dummy MCP + wrangler dev + relay client...");
   run(process.execPath, ["test/dummy-mcp.mjs"], { DUMMY_PORT: "18080", DUMMY_PATH: "/mcp-test-secret" });
-  run("npx", ["wrangler", "dev", "--port", "18787", "--ip", "127.0.0.1",
-    "--var", `ADMIN_PASSWORD:${ADMIN}`,
+  // Fresh storage every run: failed passwords are remembered on purpose.
+  const relay = (port, password) => run(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev",
+    "--port", port, "--ip", "127.0.0.1", "--inspector-port", "0",
+    "--persist-to", mkdtempSync(join(tmpdir(), "relay-e2e-")),
+    "--var", `ADMIN_PASSWORD:${password}`,
     "--var", `CLIENT_TOKEN:${CLIENT_TOKEN}`,
     "--var", `SESSION_SECRET:${SESSION_SECRET}`]);
-  if (!(await waitFor(`${RELAY}/health`))) throw new Error("wrangler dev tidak naik");
+  relay("18787", ADMIN);
+  relay("18788", "password-baru");
+  const up = await Promise.all([waitFor(`${RELAY}/health`), waitFor(`${ROTATED}/health`)]);
+  if (up.includes(false)) throw new Error("wrangler dev tidak naik");
 
   const startClient = () => run(process.execPath, ["client/relay-client.mjs"], {
     RELAY_URL: RELAY,
@@ -98,14 +107,23 @@ async function main() {
   const authParams = new URLSearchParams({
     response_type: "code",
     client_id: "figcraft-gemini",
-    redirect_uri: "https://example.com/callback",
+    redirect_uri: "https://oauth-redirect.googleusercontent.com/r/gemini",
     state: "state-123",
     code_challenge: challenge,
     code_challenge_method: "S256",
     scope: "mcp",
   });
   const page = await fetch(`${RELAY}/oauth/authorize?${authParams}`);
-  check("halaman approve tampil", page.status === 200 && (await page.text()).includes("Password admin"));
+  const html = await page.text();
+  check("halaman approve tampil", page.status === 200 && html.includes("Password admin"));
+  check("halaman approve menyebut tujuan Gemini, tanpa peringatan", html.includes("<strong>oauth-redirect.googleusercontent.com</strong>") && !html.includes("Hati-hati"));
+  check("halaman approve tidak bisa dibingkai situs lain", (page.headers.get("content-security-policy") || "").includes("frame-ancestors 'none'"));
+  const authorize = (redirect_uri) => fetch(`${RELAY}/oauth/authorize?${new URLSearchParams({ ...Object.fromEntries(authParams), redirect_uri })}`);
+  for (const evil of ["https://evil.example/cb", "https://gemini.google.com@evil.example/cb", "https://google.com.evil.example/cb"]) {
+    const text = await (await authorize(evil)).text();
+    check(`tujuan asing diberi peringatan: ${evil}`, text.includes(`<strong>${new URL(evil).host}</strong>`) && text.includes("Hati-hati"));
+  }
+  check("redirect javascript: ditolak", (await authorize("javascript://localhost/%0aalert(1)")).status === 400);
   const wrong = await fetch(`${RELAY}/oauth/authorize`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -128,7 +146,7 @@ async function main() {
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code: location.searchParams.get("code"),
-      redirect_uri: "https://example.com/callback",
+      redirect_uri: "https://oauth-redirect.googleusercontent.com/r/gemini",
       code_verifier: verifier,
       client_id: "figcraft-gemini",
     }),
@@ -141,7 +159,7 @@ async function main() {
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code: location.searchParams.get("code"),
-      redirect_uri: "https://example.com/callback",
+      redirect_uri: "https://oauth-redirect.googleusercontent.com/r/gemini",
       code_verifier: "verifier-yang-salah",
     }),
   });
@@ -180,6 +198,28 @@ async function main() {
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }),
   });
   check("refresh_token -> access baru", refreshed.status === 200 && Boolean((await refreshed.json()).access_token));
+
+  // Changing the password cuts off every token issued before.
+  const oldRefresh = await fetch(`${ROTATED}/oauth/token`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }),
+  });
+  check("password diganti -> refresh token lama ditolak", oldRefresh.status === 400);
+  const oldAccess = await fetch(`${ROTATED}/mcp`, { method: "POST", headers: auth, body: "{}" });
+  check("password diganti -> access token lama ditolak", oldAccess.status === 401);
+
+  // Password guessing is limited; connected sessions keep working.
+  const secretGrant = (client_secret) => fetch(`${RELAY}/oauth/token`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: "figcraft", client_secret }),
+  });
+  check("client_credentials dengan password benar", (await secretGrant(ADMIN)).status === 200);
+  const guesses = [];
+  for (let i = 0; i < 7; i++) guesses.push((await secretGrant(`tebakan-${i}`)).status);
+  check("tebakan ke-6 dan seterusnya -> 429", guesses.join() === "401,401,401,401,401,429,429", guesses.join());
+  check("selama terkunci password benar pun -> 429", (await secretGrant(ADMIN)).status === 429);
+  const whileLocked = await mcp({ jsonrpc: "2.0", id: 9, method: "tools/list" }, { "mcp-session-id": "dummy-session-1" });
+  check("sesi yang sudah tersambung tidak ikut terkunci", whileLocked.status === 200);
 
   // Stop: kill client, relay must answer 503.
   client.kill("SIGINT");

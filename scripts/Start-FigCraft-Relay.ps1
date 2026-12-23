@@ -11,10 +11,10 @@
   Start berikutnya tidak mengubah apa pun di Gemini. Stop pakai
   Stop-FigCraft-Relay.bat. FigCraft sengaja dibiarkan terbuka.
 
-  Pagar satu dokumen: Start menanyakan dokumen yang diizinkan, lalu
-  supergateway menjalankan client/mcp-guard.mjs sebagai stdio MCP.
-  Guard memaksa semua tool ke dokumen itu dan memblokir open_file,
-  pointer, key, type_text, inspect_ui, export.
+  Pagar satu dokumen: sesudah FigCraft terbuka, Start menampilkan
+  daftar dokumennya dan kamu pilih satu. Supergateway lalu menjalankan
+  client/mcp-guard.mjs, yang memaksa semua tool ke dokumen itu dan
+  menolak perintah yang bisa keluar darinya.
 
   Kalau supergateway mati/restart di tengah sesi, edit Gemini putus.
   Jangan nyalakan supergateway saja: Stop, lalu Start lagi dari awal
@@ -24,6 +24,11 @@
   Folder instalasi FigCraft (berisi figcraft.exe dan figcraft-cli.exe).
   Kosongkan untuk pencarian otomatis. Bisa juga lewat env FIGCRAFT_DIR
   atau field "figCraftDir" di client\relay-client.config.json.
+
+.PARAMETER AllowedDocument
+  Lewati pilihan: nama dokumen yang sedang terbuka, id-nya, atau link
+  figcraft://file/<id>. Bisa juga lewat env FIGCRAFT_ALLOWED_DOCUMENT.
+  Id berubah tiap FigCraft dibuka, jadi nama lebih awet.
 #>
 [CmdletBinding()]
 param(
@@ -149,6 +154,43 @@ function Show-RedactedLog([string]$Path, [string]$LocalPath) {
     }
 }
 
+# Dokumen yang sedang terbuka di FigCraft: { id, name, dirty }.
+function Get-OpenDocuments {
+    $json = & node.exe (Join-Path $Root 'client\list-documents.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Daftar dokumen FigCraft tidak bisa dibaca. Pesannya ada di atas.' }
+    return @(($json | ConvertFrom-Json).documents)
+}
+
+# $Wanted: id, link, atau nama. Kosong = tanya user.
+function Select-Document([string]$Wanted) {
+    $Wanted = $Wanted.Trim()
+    if ($Wanted) {
+        $id = $Wanted -replace '^figcraft://file/', ''
+        $docs = @(Get-OpenDocuments)
+        $found = @($docs | Where-Object { [string]$_.id -eq $id })
+        if (-not $found) { $found = @($docs | Where-Object { $_.name -eq $Wanted }) }
+        if ($found.Count -eq 1) { return $found[0] }
+        if ($found.Count -gt 1) { throw "Ada $($found.Count) dokumen terbuka bernama '$Wanted'. Tutup salah satu, atau Start tanpa parameter dan pilih nomornya." }
+        throw "Dokumen '$Wanted' tidak sedang terbuka di FigCraft. Buka dulu dokumennya, lalu Start lagi."
+    }
+    while ($true) {
+        $docs = @(Get-OpenDocuments)
+        Write-Host ''
+        for ($i = 0; $i -lt $docs.Count; $i++) {
+            $note = if ($docs[$i].dirty) { '  (ada perubahan belum disimpan)' } else { '' }
+            Write-Host "      $($i + 1). $($docs[$i].name)$note"
+        }
+        if ($docs.Count -eq 0) { Write-Host '      (belum ada dokumen terbuka)' }
+        $answer = (Read-Host '    Nomor dokumen (belum ada di daftar? buka di FigCraft, lalu Enter)').Trim()
+        if (-not $answer) { continue }
+        $number = 0
+        if ([int]::TryParse($answer, [ref]$number) -and $number -ge 1 -and $number -le $docs.Count) {
+            return $docs[$number - 1]
+        }
+        Write-Warn2 "Ketik angka 1 sampai $($docs.Count)."
+    }
+}
+
 Write-Host '============================================================'
 Write-Host ' FigCraft -> Gemini Web (relay Cloudflare)'
 Write-Host '============================================================'
@@ -198,50 +240,6 @@ if ($LocalPath -notmatch '^/[A-Za-z0-9._~/-]+$' -or $LocalPath -eq '/') {
 }
 Write-Host '    Config ada. Relay dan token tidak ditampilkan.'
 
-# --- Pagar satu dokumen: wajib pilih sebelum jalan ---
-Write-Step 'Pilih dokumen yang diizinkan'
-if (-not $AllowedDocument) {
-    Write-Host '    Gemini hanya boleh mengedit SATU dokumen ini.'
-    Write-Host '    Isi id angka dokumennya (paling pasti), atau namanya.'
-    Write-Host '    Id bisa ditanyakan ke Gemini: "sebutkan id dokumen yang terbuka".'
-    $AllowedDocument = (Read-Host '    Dokumen yang diizinkan (id/nama)').Trim().Trim('"')
-}
-if (-not $AllowedDocument) {
-    Write-Host 'Dokumen izin kosong. Start berhenti: tidak jalan tanpa pagar.' -ForegroundColor Red
-    exit 1
-}
-if ($AllowedDocument -match '["%&^<>|`$\r\n]' -or $AllowedDocument.Length -gt 200) {
-    Write-Host 'Nama/id dokumen mengandung karakter yang tidak diizinkan (" % & ^ < > | ` $). Pakai id angkanya.' -ForegroundColor Red
-    exit 1
-}
-Write-Host "    Dokumen izin: $AllowedDocument"
-
-# --- Idempotent: sesi yang masih sehat tidak digandakan ---
-New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
-if (Test-Path $PidFile) {
-    $old = $null
-    try { $old = Get-Content $PidFile -Raw | ConvertFrom-Json } catch { }
-    if ($old -and (Test-RecordedProcessAlive $old.gateway) -and
-        (Test-RecordedProcessAlive $old.client) -and
-        (Test-PortListening $GatewayPort) -and
-        ([string]$old.allowedDocument -eq $AllowedDocument)) {
-        Write-Host ''
-        Write-Host 'Sesi relay sudah jalan, tidak dinyalakan ulang.' -ForegroundColor Green
-        Write-Host "Dokumen izin sesi ini: $AllowedDocument"
-        Write-Host 'Pakai connector Gemini yang sama. Selesai? Klik Stop-FigCraft-Relay.bat.'
-        Write-Warn2 'Ingat: file dummy saja.'
-        exit 0
-    }
-    # Sisa sesi lama yang sudah tidak sehat: matikan hanya proses yang
-    # tercatat dan terverifikasi, lalu mulai bersih dari awal.
-    if ($old) {
-        Stop-VerifiedTree $old.client 'Relay client'
-        Stop-VerifiedTree $old.gateway 'Supergateway'
-        Start-Sleep -Milliseconds 500
-    }
-    Remove-RuntimeFiles
-}
-
 # --- Prasyarat: Node.js 20+ (supergateway + relay client) ---
 Write-Step 'Cek Node.js'
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
@@ -282,15 +280,10 @@ $figApp = Join-Path $figDir 'figcraft.exe'
 $figCli = Join-Path $figDir 'figcraft-cli.exe'
 Write-Host "    $figDir"
 
-# Port supergateway tidak boleh dipakai proses asing.
-$gatewayOwner = Get-PortOwner $GatewayPort
-if ($gatewayOwner) {
-    throw "Port $GatewayPort sudah dipakai proses '$($gatewayOwner.ProcessName)' (PID $($gatewayOwner.Id)), bukan sesi relay tercatat. Matikan proses itu dulu, lalu Start lagi. Script ini tidak membunuh proses asing."
-}
-
 $record = [ordered]@{
     startedAt       = (Get-Date).ToString('o')
-    allowedDocument = $AllowedDocument
+    allowedDocument = $null
+    figcraftPid     = $null
     gateway         = $null
     client          = $null
 }
@@ -313,47 +306,82 @@ try {
             }
             Start-Sleep -Milliseconds 500
         }
-        Write-Host '    FigCraft jalan. Buka dokumen dummy di jendela FigCraft.'
+        Write-Host '    FigCraft jalan.'
+    }
+    # FigCraft berencana menghapus "mcp --attach". Lebih baik berhenti
+    # dengan pesan jelas daripada Gemini gagal tanpa sebab.
+    if (((& $figCli mcp --help) -join "`n") -notmatch '--attach') {
+        throw 'Versi FigCraft ini sudah tidak punya "figcraft-cli mcp --attach" yang dipakai bridge ini. Perbarui bridge-nya, atau pakai FigCraft 0.21.'
+    }
+
+    # --- Pagar satu dokumen: wajib pilih sebelum Gemini tersambung ---
+    # Env ini diwarisi list-documents.mjs, supergateway, dan guard.
+    $env:FIGCRAFT_CLI_PATH = $figCli
+    $env:FIGCRAFT_CONTROL_PORT = "$ControlPort"
+    Write-Step 'Pilih SATU dokumen yang boleh diedit Gemini'
+    $document = Select-Document $AllowedDocument
+    Write-Host "    Dokumen izin: $($document.name)"
+    $record.allowedDocument = [string]$document.id
+    # Id hanya berlaku selama FigCraft ini terbuka; guard mengecek PID-nya.
+    $record.figcraftPid = (Get-PortOwner $ControlPort).Id
+    $env:FIGCRAFT_ALLOWED_DOCUMENT = $record.allowedDocument
+    $env:FIGCRAFT_ALLOWED_NAME = $document.name
+    $env:FIGCRAFT_PID = "$($record.figcraftPid)"
+
+    # --- Idempotent: sesi yang masih sehat tidak digandakan ---
+    New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
+    if (Test-Path $PidFile) {
+        $old = $null
+        try { $old = Get-Content $PidFile -Raw | ConvertFrom-Json } catch { }
+        if ($old -and (Test-RecordedProcessAlive $old.gateway) -and
+            (Test-RecordedProcessAlive $old.client) -and
+            (Test-PortListening $GatewayPort) -and
+            ([string]$old.allowedDocument -eq $record.allowedDocument) -and
+            ([string]$old.figcraftPid -eq [string]$record.figcraftPid)) {
+            Write-Host ''
+            Write-Host 'Sesi relay sudah jalan, tidak dinyalakan ulang.' -ForegroundColor Green
+            Write-Host "Dokumen izin sesi ini: $($document.name)"
+            Write-Host 'Pakai connector Gemini yang sama. Selesai? Klik Stop-FigCraft-Relay.bat.'
+            Write-Warn2 'Ingat: file dummy saja.'
+            exit 0
+        }
+        # Sisa sesi lama yang sudah tidak sehat: matikan hanya proses yang
+        # tercatat dan terverifikasi, lalu mulai bersih dari awal.
+        if ($old) {
+            Stop-VerifiedTree $old.client 'Relay client'
+            Stop-VerifiedTree $old.gateway 'Supergateway'
+            Start-Sleep -Milliseconds 500
+        }
+        Remove-RuntimeFiles
+    }
+
+    # Port supergateway tidak boleh dipakai proses asing.
+    $gatewayOwner = Get-PortOwner $GatewayPort
+    if ($gatewayOwner) {
+        throw "Port $GatewayPort sudah dipakai proses '$($gatewayOwner.ProcessName)' (PID $($gatewayOwner.Id)), bukan sesi relay tercatat. Matikan proses itu dulu, lalu Start lagi. Script ini tidak membunuh proses asing."
     }
 
     # --- 2. Supergateway: stdio MCP -> Streamable HTTP lokal ---
     Write-Step "2/3 Nyalakan supergateway $SupergatewayVersion (127.0.0.1:$GatewayPort)"
-    $gatewayLog = Join-Path $RuntimeDir 'supergateway.log'
     $gatewayErr = Join-Path $RuntimeDir 'supergateway.err.log'
-    # Perintah stdio dirangkai langsung, BUKAN lewat file wrapper .cmd.
-    # Alasan (terbukti gagal 2026-12-23): path wrapper di .runtime bisa
-    # mengandung spasi (mis. C:\Users\HYPE R Series\...), kutipnya
-    # terlepas saat melewati npx.cmd -> node, lalu supergateway
-    # menjalankan path tanpa kutip dan terpotong di spasi pertama
-    # ('C:\Users\HYPE' is not recognized...).
-    # Pola di bawah sama dengan Start-FigCraft-Gemini.ps1 yang terbukti:
-    # kutip dalam di-escape \" supaya utuh sampai ke shell supergateway,
-    # yang lalu menjalankan "C:\Program Files\...\figcraft-cli.exe".
     # Stdio supergateway = guard pagar, bukan figcraft-cli langsung.
-    # Guard yang spawn figcraft-cli; env di bawah memberi tahu guard
-    # dokumen izin + path cli. Path guard bisa ber-spasi (folder user),
-    # jadi dikutip dengan pola escape yang sama seperti figCli dulu.
-    $guardPath = Join-Path $Root 'client\mcp-guard.mjs'
-    if (-not (Test-Path $guardPath)) {
+    # Path-nya relatif terhadap folder kerja, supaya folder user yang
+    # mengandung spasi tidak perlu dikutip: kutip terlepas saat melewati
+    # npx.cmd -> node -> shell supergateway (terbukti gagal 2026-12-23).
+    if (-not (Test-Path (Join-Path $Root 'client\mcp-guard.mjs'))) {
         throw 'client\mcp-guard.mjs tidak ada. Ekstrak ulang zip terbaru menimpa folder ini.'
     }
-    $stdioCmd = 'node "' + $guardPath + '"'
-    $gatewayLine = "npx.cmd -y supergateway@$SupergatewayVersion --stdio `"" +
-        $stdioCmd.Replace('"', '\"') +
-        "`"" +
+    $gatewayLine = "npx.cmd -y supergateway@$SupergatewayVersion --stdio `"node client/mcp-guard.mjs`"" +
         " --outputTransport streamableHttp --streamableHttpPath $LocalPath" +
         " --stateful --sessionTimeout $SessionTimeoutMs" +
         " --host 127.0.0.1 --port $GatewayPort"
     $gatewayCmd = Join-Path $RuntimeDir 'run-supergateway.cmd'
     @(
         '@echo off'
-        "set `"FIGCRAFT_ALLOWED_DOCUMENT=$AllowedDocument`""
-        "set `"FIGCRAFT_CLI_PATH=$figCli`""
-        "set `"FIGCRAFT_CONTROL_PORT=$ControlPort`""
-        "$gatewayLine > `"$gatewayLog`" 2> `"$gatewayErr`""
+        "$gatewayLine > .runtime\supergateway.log 2> .runtime\supergateway.err.log"
     ) | Set-Content -Path $gatewayCmd -Encoding ASCII
     $gateway = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$gatewayCmd`"" `
-        -WindowStyle Hidden -PassThru
+        -WorkingDirectory $Root -WindowStyle Hidden -PassThru
     $record.gateway = Get-ProcessIdentity $gateway.Id
     Save-ProcessRecord $record
 
@@ -404,14 +432,18 @@ try {
     Write-Host '    Relay tersambung.'
 }
 catch {
-    # Gagal di tengah: jangan tinggalkan sesi setengah jalan.
+    # Gagal di tengah: jangan tinggalkan sesi setengah jalan. Kalau gateway
+    # belum sempat dinyalakan, file runtime (jika ada) milik sesi lain yang
+    # masih jalan: jangan dihapus, Stop membutuhkannya.
     Write-Host ''
     Write-Host "Start gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Stop-VerifiedTree $record.client 'Relay client'
-    Stop-VerifiedTree $record.gateway 'Supergateway'
-    Start-Sleep -Milliseconds 500
-    Remove-RuntimeFiles
-    Write-Host 'Proses sesi ini dimatikan, FigCraft dibiarkan terbuka.'
+    if ($record.gateway) {
+        Stop-VerifiedTree $record.client 'Relay client'
+        Stop-VerifiedTree $record.gateway 'Supergateway'
+        Start-Sleep -Milliseconds 500
+        Remove-RuntimeFiles
+        Write-Host 'Proses sesi ini dimatikan, FigCraft dibiarkan terbuka.'
+    }
     exit 1
 }
 
@@ -419,8 +451,9 @@ Write-Host ''
 Write-Host '============================================================' -ForegroundColor Green
 Write-Host ' SIAP. Gemini bisa memakai connector FigCraft yang sama.' -ForegroundColor Green
 Write-Host '============================================================' -ForegroundColor Green
-Write-Host "Pagar aktif. Dokumen yang boleh disentuh Gemini: $AllowedDocument" -ForegroundColor Green
+Write-Host "Pagar aktif. Dokumen yang boleh disentuh Gemini: $($document.name)" -ForegroundColor Green
 Write-Host 'Chat baru di Gemini, ketik @, pilih connector FigCraft relay.'
 Write-Host 'Alamat tetap, tidak perlu connect ulang, tidak perlu URL baru.'
+Write-Host 'Biarkan dokumen itu dan FigCraft terbuka. Kalau ditutup, Stop lalu Start lagi.'
 Write-Warn2 'File dummy saja sampai tes batas akses A/B lolos di mesin ini.'
 Write-Host 'Selesai? Klik Stop-FigCraft-Relay.bat. FigCraft tetap terbuka.'
