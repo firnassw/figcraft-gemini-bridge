@@ -111,6 +111,7 @@ async function checkPassword(request, env, password) {
   });
   return (await res.json()).verdict;
 }
+
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -273,10 +274,11 @@ async function handleAuthorize(request, env, url) {
     // The approval goes to this address. A link made by someone else would
     // show theirs here, so name it, and make anything but Google explicit.
     const target = escapeHtml(redirect.host);
-    // Gemini's callback: developers.google.com/connected-apps/mcp/oauth
+    // Only Google's own OAuth hosts, not all of google.com: anyone can put
+    // a page on script.google.com or sites.google.com.
     const isGoogle = redirect.protocol === "https:" &&
-      /^oauth-redirect(-[a-z]+)?\.googleusercontent\.com$|(^|\.)google\.com$/.test(redirect.hostname);
-    const warning = isGoogle ? "" : `<p class="warn"><strong>Hati-hati:</strong> ini bukan alamat Google. Kalau kamu sedang menghubungkan Gemini, tutup halaman ini.</p>
+      /^(oauth-redirect(-[a-z]+)?\.googleusercontent\.com|gemini\.google\.com)$/.test(redirect.hostname);
+    const warning = isGoogle ? "" : `<p class="warn"><strong>Hati-hati:</strong> ini bukan alamat callback Gemini yang dikenal. Kalau kamu tidak mengenalnya, tutup halaman ini.</p>
 <label class="check"><input type="checkbox" required> Saya kenal alamat ini dan memang mau memberinya akses</label>`;
     const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

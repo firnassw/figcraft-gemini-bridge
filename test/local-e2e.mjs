@@ -119,7 +119,7 @@ async function main() {
   check("halaman approve menyebut tujuan Gemini, tanpa peringatan", html.includes("<strong>oauth-redirect.googleusercontent.com</strong>") && !html.includes("Hati-hati"));
   check("halaman approve tidak bisa dibingkai situs lain", (page.headers.get("content-security-policy") || "").includes("frame-ancestors 'none'"));
   const authorize = (redirect_uri) => fetch(`${RELAY}/oauth/authorize?${new URLSearchParams({ ...Object.fromEntries(authParams), redirect_uri })}`);
-  for (const evil of ["https://evil.example/cb", "https://gemini.google.com@evil.example/cb", "https://google.com.evil.example/cb"]) {
+  for (const evil of ["https://evil.example/cb", "https://gemini.google.com@evil.example/cb", "https://google.com.evil.example/cb", "https://script.google.com/macros/s/x/exec"]) {
     const text = await (await authorize(evil)).text();
     check(`tujuan asing diberi peringatan: ${evil}`, text.includes(`<strong>${new URL(evil).host}</strong>`) && text.includes("Hati-hati"));
   }
@@ -214,8 +214,8 @@ async function main() {
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: "figcraft", client_secret }),
   });
   check("client_credentials dengan password benar", (await secretGrant(ADMIN)).status === 200);
-  const guesses = [];
-  for (let i = 0; i < 7; i++) guesses.push((await secretGrant(`tebakan-${i}`)).status);
+  // All at once, so the limit cannot be outrun.
+  const guesses = (await Promise.all([1, 2, 3, 4, 5, 6, 7].map((i) => secretGrant(`tebakan-${i}`)))).map((r) => r.status).sort();
   check("tebakan ke-6 dan seterusnya -> 429", guesses.join() === "401,401,401,401,401,429,429", guesses.join());
   check("selama terkunci password benar pun -> 429", (await secretGrant(ADMIN)).status === 429);
   const whileLocked = await mcp({ jsonrpc: "2.0", id: 9, method: "tools/list" }, { "mcp-session-id": "dummy-session-1" });
