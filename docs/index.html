@@ -11,133 +11,289 @@
 <meta property="og:url" content="https://firnassw.github.io/figcraft-gemini-bridge/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#00d68f">
+<meta name="theme-color" content="#e3f1fb">
 <link rel="icon" href="img/ikon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="gerak.js"><link rel="modulepreload" href="lembaran.js"><link rel="modulepreload" href="guard-policy.mjs">
+<!-- Semua animasi menunggu kelas ini. Kalau pengunjung meminta gerakan dikurangi, halamannya diam dan lengkap. -->
+<script>if(!matchMedia("(prefers-reduced-motion:reduce)").matches)document.documentElement.classList.add("gerak")</script>
+<noscript><style>.atas{position:absolute;left:0;right:0}</style></noscript>
 </head>
-<body>
+<body id="awal">
 <a class="lompat" href="#coba">Langsung ke isi</a>
 
-<main>
+<!-- Ikon garis, satu ukuran dan satu tebal. Bentuknya mengikuti lucide (lisensi ISC). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-bat" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M8 16l2-2-2-2M12 18h4"/></symbol>
+  <symbol id="i-aset" viewBox="0 0 24 24"><circle cx="7" cy="17" r="4"/><rect x="14" y="13" width="7" height="8" rx="1"/><path d="m12 2.500 4.500 7.500h-9z"/></symbol>
+  <symbol id="i-bintang" viewBox="0 0 24 24"><path d="m12 2.500 2.900 5.900 6.600 1-4.800 4.600 1.200 6.500-5.900-3.100-5.900 3.100 1.200-6.500L2.500 9.400l6.600-1z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.900 20A9 9 0 1 0 4 16.100L2 22Z"/></symbol>
+  <symbol id="i-cari" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/></symbol>
+  <symbol id="i-tambah" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><path d="M21 7H3M21 17H3M7 3v18M17 3v18"/></symbol>
+  <symbol id="i-teks" viewBox="0 0 24 24"><path d="M12 4v16M4 7V4h16v3M9 20h6"/></symbol>
+  <symbol id="i-kotak" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+  <symbol id="i-vektor" viewBox="0 0 24 24"><path d="M4 20V8l12 12V4"/></symbol>
+  <symbol id="i-baris" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="16" rx="1"/><rect x="14" y="4" width="6" height="16" rx="1"/></symbol>
+  <symbol id="i-pena" viewBox="0 0 24 24"><path d="m12 3 6 9-3.500 7h-5L6 12zM12 3v9M9 22h6"/></symbol>
+  <symbol id="i-kilat" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-rumah" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-kunci" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-putar" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-ulang" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5"/></symbol>
+  <symbol id="i-cek" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="kursor" viewBox="0 0 40 46"><path d="M4 3.500V36.500Q4 39.500 6.300 37.500L14.300 30.600L19.600 42Q20.600 44 22.600 43.100L26.700 41.200Q28.600 40.300 27.700 38.300L22.600 27.200L32.800 26.600Q36 26.400 33.700 24.200L7.600 2Q4-.8 4 3.500Z"/></symbol>
+  <symbol id="i-panah" viewBox="0 0 24 24"><path d="M3 2v18l5.200-4.600L11.400 22l3.200-1.400-3.100-6.400 6.900-.2z"/></symbol>
+</svg>
 
-<!-- Satu tanda pagar besar. Saat digulir garisnya bergerak: judul, lalu sembilan dokumen, lalu video. -->
-<section class="adegan" id="awal">
-  <div class="layar" id="layar">
-    <div class="luar" style="--k:0;--b:0;--o:100% 82%"><img src="img/dok/buku.webp" width="960" height="640" alt=""></div>
-    <div class="luar" style="--k:1;--b:0;--o:50% 38%"><img src="img/dok/cuaca.webp" width="960" height="640" alt=""></div>
-    <div class="luar" style="--k:2;--b:0"><img src="img/dok/tiket.webp" width="960" height="640" alt=""></div>
-    <div class="luar" style="--k:0;--b:1;--o:14% 50%"><img src="img/dok/menu.webp" width="960" height="640" alt=""></div>
-    <div class="luar" style="--k:2;--b:1;--o:6% 50%"><img src="img/dok/poster.webp" width="960" height="640" alt=""></div>
-    <div class="luar bawah" style="--k:0;--b:2;--o:0 0"><img src="img/dok/kalender.webp" width="960" height="640" alt=""></div>
-    <div class="luar bawah" style="--k:1;--b:2"><img src="img/dok/musik.webp" width="960" height="640" alt=""></div>
-    <div class="luar bawah" style="--k:2;--b:2;--o:0 6%"><img src="img/dok/grafik.webp" width="960" height="640" alt=""></div>
-
-    <div class="tengah" id="tengah">
-      <div class="hp" id="hp"><img src="img/kopi-11.webp" width="640" height="1194" alt="Layar pesan kopi yang dibuat Gemini di FigCraft: dua menu, total Rp40.000, dan tombol Pesan sekarang."></div>
-      <div class="film" id="film">
-        <video id="v" controls playsinline preload="metadata" poster="img/video.jpg" width="1920" height="1080" aria-label="Video tutorial, 3 menit 53 detik, tanpa suara">
-          <source src="tutorial.mp4" type="video/mp4">
-        </video>
-        <div class="bab" id="bab" role="group" aria-label="Bab video"></div>
-      </div>
-    </div>
-
-    <h1><span class="kiri">Desain di FigCraft,</span> <span class="kanan">tinggal minta ke Gemini</span></h1>
-    <div class="info" id="info">
-      <p>Sambungkan Gemini Web ke FigCraft di laptop Windows kamu. Gemini hanya bisa menyentuh satu dokumen yang kamu pilih.</p>
-      <noscript><a href="tutorial.mp4">Tonton video tutorial</a></noscript>
-    </div>
-    <div class="aksi" id="aksi">
-      <a class="tombol" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
-      <a class="tombol polos" href="#video">Tonton tutorial</a>
-    </div>
-
-    <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
-
-    <div class="papan" id="papan">
-      <h2>Gemini cuma bisa di kotak tengah</h2>
-      <p>Kamu pilih satu dokumen. Yang lain ada di luar pagar.</p>
-    </div>
-    <div class="kursor" id="gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div>
-    <b class="tolak" id="tolak" aria-hidden="true">Ditolak</b>
-  </div>
-  <span class="jangkar" id="video"></span>
-  <header>
-    <a class="nama" href="#awal">figcraft-gemini-bridge</a>
+<div id="puncak"></div>
+<header class="atas" id="atas">
+  <div class="lebar">
+    <a class="nama" href="#awal"><img src="img/ikon.svg" width="28" height="28" alt=""><span>figcraft-gemini-bridge</span></a>
     <nav aria-label="Bagian halaman">
       <a href="#coba">Coba</a>
       <a href="#pasang">Pasang</a>
       <a href="#macet">Bantuan</a>
       <a href="https://github.com/firnassw/figcraft-gemini-bridge">GitHub</a>
     </nav>
-  </header>
+  </div>
+</header>
+
+<main>
+
+<section class="pembuka">
+  <!-- Warna: img/lembar dihitung dengan kode, satu keluarga untuk seluruh halaman. -->
+  <div class="adegan">
+  <picture><source media="(max-width:760px)" srcset="img/lembar/buka-hp.webp" width="860" height="3460"><img class="latar" src="img/lembar/buka.webp" width="2880" height="2480" alt="" fetchpriority="high"></picture>
+  <div class="judul lebar">
+    <h1><span>Desain di FigCraft,</span> <span>tinggal minta ke <em id="nama">Gemini</em></span></h1>
+    <p>Sambungkan Gemini Web ke FigCraft di laptop Windows kamu. Gemini hanya bisa menyentuh satu dokumen yang kamu pilih.</p>
+    <div class="aksi">
+      <a class="tombol" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
+      <a class="tombol polos" href="#video">Tonton tutorial</a>
+    </div>
+  </div>
+
+  <!-- Isi HTML ini keadaan akhirnya. app.js memundurkannya lalu memutar ulang langkah demi langkah. -->
+  <div class="panggung" id="panggung">
+    <div class="jendela" role="img" aria-label="Jendela FigCraft dengan dokumen Aplikasi Kopi. Gemini menggambar layar pesan kopi: dua menu, total Rp40.000, dan tombol Pesan sekarang.">
+      <div class="tab" aria-hidden="true">
+        <svg class="i"><use href="#i-rumah"/></svg>
+        <span><svg class="i"><use href="#i-pena"/></svg>Poster Acara</span>
+        <span class="buka"><svg class="i"><use href="#i-pena"/></svg>Aplikasi Kopi</span>
+        <svg class="i"><use href="#i-tambah"/></svg>
+      </div>
+      <div class="badan" aria-hidden="true">
+        <div class="rel">
+          <span class="buka"><svg class="i"><use href="#i-file"/></svg>File</span>
+          <span><svg class="i"><use href="#i-aset"/></svg>Assets</span>
+          <span><svg class="i"><use href="#i-bintang"/></svg>Icons</span>
+          <span><svg class="i"><use href="#i-chat"/></svg>Agent</span>
+        </div>
+        <div class="lapisan">
+          <div class="dokumen"><b>Aplikasi Kopi</b><span>Main</span></div>
+          <div class="kepala"><span>Layers</span><svg class="i"><use href="#i-cari"/></svg></div>
+          <!-- data-mulai: langkah saat lapisan ini muncul. data-pilih: langkah saat ia terpilih. -->
+          <ul id="lapisan">
+            <li><svg class="i"><use href="#i-frame"/></svg>Detail</li>
+            <li data-mulai="0"><svg class="i"><use href="#i-frame"/></svg>Pesan Kopi</li>
+            <li data-mulai="8" data-pilih="8 10" style="--d:1"><svg class="i"><use href="#i-baris"/></svg>Tombol</li>
+            <li data-mulai="9" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Label</li>
+            <li data-mulai="7" data-pilih="7" style="--d:1"><svg class="i"><use href="#i-teks"/></svg>Jumlah</li>
+            <li data-mulai="7" style="--d:1"><svg class="i"><use href="#i-teks"/></svg>Total</li>
+            <li data-mulai="4" data-pilih="4" style="--d:1"><svg class="i"><use href="#i-frame"/></svg>Es Americano</li>
+            <li data-mulai="6" data-pilih="6" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Harga</li>
+            <li data-mulai="6" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Isi</li>
+            <li data-mulai="6" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Nama</li>
+            <li data-mulai="5" style="--d:2"><svg class="i"><use href="#i-frame"/></svg>Gambar</li>
+            <li data-mulai="5" data-pilih="5" style="--d:3"><svg class="i"><use href="#i-kotak"/></svg>Tutup</li>
+            <li data-mulai="5" style="--d:3"><svg class="i"><use href="#i-vektor"/></svg>Gelas</li>
+            <li data-mulai="1" data-pilih="1" style="--d:1"><svg class="i"><use href="#i-frame"/></svg>Kopi Susu Aren</li>
+            <li data-mulai="3" data-pilih="3" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Harga</li>
+            <li data-mulai="3" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Isi</li>
+            <li data-mulai="3" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Nama</li>
+            <li data-mulai="2" style="--d:2"><svg class="i"><use href="#i-frame"/></svg>Gambar</li>
+            <li data-mulai="2" data-pilih="2" style="--d:3"><svg class="i"><use href="#i-kotak"/></svg>Tutup</li>
+            <li data-mulai="2" style="--d:3"><svg class="i"><use href="#i-vektor"/></svg>Gelas</li>
+            <li data-mulai="0" style="--d:1"><svg class="i"><use href="#i-frame"/></svg>Header</li>
+            <li data-mulai="0" data-pilih="0" style="--d:2"><svg class="i"><use href="#i-teks"/></svg>Judul</li>
+          </ul>
+        </div>
+        <div class="kanvas" id="kanvas">
+          <div class="hp kiri"><span>Beranda</span><img src="img/beranda.webp" width="520" height="1125" alt=""></div>
+          <div class="hp"><span>Pesan Kopi</span><div id="layar"><img src="img/kopi-11.webp" width="640" height="1194" alt="" fetchpriority="high"></div></div>
+          <div class="hp kanan"><span>Detail</span><img src="img/detail.webp" width="520" height="1125" alt=""></div>
+          <div class="alat">
+            <span class="buka"><svg class="i"><use href="#i-panah"/></svg></span>
+            <svg class="i"><use href="#i-frame"/></svg><svg class="i"><use href="#i-kotak"/></svg><svg class="i"><use href="#i-pena"/></svg><svg class="i"><use href="#i-teks"/></svg><svg class="i"><use href="#i-chat"/></svg><svg class="i"><use href="#i-kilat"/></svg>
+          </div>
+        </div>
+        <div class="sifat" id="sifat">
+          <div class="mode"><span class="buka">Design</span><span>Prototype</span></div>
+          <div class="blok"><b data-isi="jenis">Page</b></div>
+          <div class="blok" data-ukuran hidden><b>Layout</b><div class="isian"><span><i>W</i><em data-isi="w"></em></span><span><i>H</i><em data-isi="h"></em></span></div></div>
+          <div class="blok"><b>Fill</b><div class="isian warna"><span><i data-isi="contoh" style="background:#f6f6f6"></i><em data-isi="warna">F6F6F6</em></span><span>100%</span></div></div>
+          <div class="blok baris"><span>Stroke</span><svg class="i"><use href="#i-tambah"/></svg></div>
+          <div class="blok baris"><span>Effects</span><svg class="i"><use href="#i-tambah"/></svg></div>
+          <div class="blok baris"><span>Export</span><svg class="i"><use href="#i-tambah"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <div class="kursor" id="gem" aria-hidden="true"><svg viewBox="0 0 40 46"><use href="#kursor"/></svg><b>Gemini</b></div>
+
+    <div class="obrolan" id="obrolan">
+      <b>Gemini</b>
+      <div class="pesan">
+        <p class="kamu"><em>@FigCraft</em> Buat layar pesan kopi: dua menu dengan harga, total, dan tombol Pesan.</p>
+        <p id="kerja">Layar pesan kopi sudah jadi di Aplikasi Kopi.</p>
+        <p class="kamu" data-mulai="10">Tombolnya jadi oranye, tulisannya "Pesan sekarang".</p>
+        <p data-mulai="11">Tombolnya sudah saya ubah.</p>
+      </div>
+      <span class="tulis" aria-hidden="true">Tulis pesan</span>
+    </div>
+
+  </div>
+  <svg class="tepi" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 58C210 14 430 122 720 124S1240 92 1440 18V161H0Z"/></svg>
+  </div>
+  <div class="catatan lebar">
+    <p>Layar Pesan Kopi rekaman asli dari FigCraft, kotak oranye menandai editan Gemini. Jendela dan chat-nya ilustrasi.</p>
+    <button type="button" id="ulang" hidden><svg class="i" aria-hidden="true"><use href="#i-ulang"/></svg>Putar ulang</button>
+  </div>
 </section>
 
-<section class="coba" id="coba">
+<section class="coba lebar" id="coba">
   <div class="teks">
     <h2>Coba lewati pagarnya</h2>
-    <p>Pilih satu permintaan. Yang memutuskan di sini <a href="https://github.com/firnassw/figcraft-gemini-bridge/blob/main/client/guard-policy.mjs">kode pagar yang asli</a>, sama dengan yang jalan di laptopmu.</p>
-    <div class="minta" id="minta" role="group" aria-label="Contoh permintaan ke Gemini"></div>
+    <p>Kamu pilih satu dokumen, yang lain ada di luar pagar. Klik satu permintaan. Yang memutuskan di sini <a href="https://github.com/firnassw/figcraft-gemini-bridge/blob/main/client/guard-policy.mjs">kode pagar yang asli</a>, sama dengan yang jalan di laptopmu.</p>
   </div>
-  <div class="hasil">
-    <div class="petak" id="petak" aria-hidden="true">
-      <img src="img/dok/buku.webp" alt=""><img src="img/dok/cuaca.webp" alt=""><img src="img/dok/tiket.webp" alt="">
-      <img src="img/dok/menu.webp" alt=""><span class="pilihan"><img src="img/kopi-11.webp" alt=""></span><img src="img/dok/poster.webp" alt="">
-      <img src="img/dok/kalender.webp" alt=""><img src="img/dok/musik.webp" alt=""><img src="img/dok/grafik.webp" alt="">
-      <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
-      <div class="kursor" id="gem2"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div>
-    </div>
-    <div aria-live="polite">
+  <div class="tanya">
+    <b>Gemini</b>
+    <div class="minta" id="minta" role="group" aria-label="Contoh permintaan ke Gemini"></div>
+    <div class="hasil" id="hasil" aria-live="polite">
       <p class="putusan" id="putusan"></p>
       <p id="alasan"></p>
       <pre id="kirim"></pre>
     </div>
   </div>
-</section>
-
-<section class="berkas" id="pasang">
-  <article class="setup">
-    <div class="tanda" aria-hidden="true"><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i></div>
-    <div class="kepala"><h2>Setup</h2><p>Klik dua kali <b>Setup-FigCraft-Relay.bat</b>. Cukup sekali di awal.</p></div>
-    <p class="siap"><b>Siapkan dulu:</b> Windows dengan FigCraft, <a href="https://nodejs.org">Node.js</a> 20 atau lebih baru, akun Cloudflare gratis, dan Gemini Web yang punya menu Aplikasi Terhubung.</p>
-    <ol>
-      <li>Download ZIP dari <a href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">halaman Releases</a>, lalu ekstrak. <button type="button" data-t="33">0:33</button></li>
-      <li>Jalankan Setup. Ia memasang relay di akun Cloudflare kamu dan meminta satu password admin. <button type="button" data-t="43">0:43</button></li>
-      <li>Salin alamat yang berakhiran /mcp begitu Setup selesai. <button type="button" data-t="75.5">1:15</button></li>
-      <li>Di Gemini Web: Setelan, Kecerdasan Personal, Aplikasi Terhubung, + Kustom. Tempel alamatnya, setujui dengan password tadi. <button type="button" data-t="84">1:24</button></li>
-    </ol>
-  </article>
-  <article class="start">
-    <div class="tanda" aria-hidden="true"><span><img src="img/kopi-11.webp" alt="" loading="lazy"></span><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i><div class="kursor"><svg viewBox="0 0 24 24"><path d="M3 2 3 20 8 15.4 11.2 22 14.4 20.6 11.3 14.2 18.2 14Z"/></svg><b>Gemini</b></div></div>
-    <div class="kepala"><h2>Start</h2><p>Klik dua kali <b>Start-FigCraft-Relay.bat</b> setiap mau dipakai.</p></div>
-    <ol>
-      <li>FigCraft terbuka. Ketik nomor dokumen yang boleh diedit, lalu tunggu SIAP. <button type="button" data-t="119">1:59</button></li>
-      <li>Di chat baru Gemini, ketik @ dan pilih konektor FigCraft. <button type="button" data-t="148">2:28</button></li>
-      <li>Tulis permintaanmu. Hasilnya langsung muncul di FigCraft. <button type="button" data-t="155">2:35</button></li>
-    </ol>
-  </article>
-  <article class="stop">
-    <div class="tanda" aria-hidden="true"><span><img src="img/kopi-11.webp" alt="" loading="lazy"></span><i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i></div>
-    <div class="kepala"><h2>Stop</h2><p>Klik dua kali <b>Stop-FigCraft-Relay.bat</b> kalau sudah selesai.</p></div>
-    <ol>
-      <li>Gemini langsung tidak bisa mengedit lagi. <button type="button" data-t="194">3:14</button></li>
-      <li>FigCraft dan dokumenmu tetap terbuka.</li>
-      <li>Besok cukup Start lagi. Alamat dan konektornya tetap sama.</li>
-    </ol>
-  </article>
-</section>
-
-<section class="ingat">
-  <h2>Di dalam pagar, Gemini bebas</h2>
-  <div>
-    <p>Di dokumen yang kamu pilih, Gemini bisa mengubah hampir semuanya, termasuk menghapus. Mulai dengan dokumen percobaan, dan simpan salinannya.</p>
-    <p>Isi dokumen yang dibaca Gemini lewat relay di akun Cloudflare kamu sendiri. Jangan memakai relay milik orang lain.</p>
-    <p>Siapa pun yang tahu password admin bisa mengedit dokumen itu selama Start jalan. Kalau bocor, jalankan Setup lagi untuk menggantinya.</p>
+  <div class="papan" id="papan" aria-hidden="true">
+    <img class="latar" src="img/lembar/coba.webp" width="1648" height="1400" alt="" loading="lazy" decoding="async">
+    <figure class="dok" style="left:-2%;top:7%;rotate:-5deg"><img src="img/dok/buku.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Toko Buku</figcaption></figure>
+    <figure class="dok" style="left:1%;top:37%;rotate:3deg"><img src="img/dok/kalender.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Kalender</figcaption></figure>
+    <figure class="dok" style="left:-1%;top:68%;rotate:-4deg"><img src="img/dok/menu.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Resep</figcaption></figure>
+    <figure class="dok belakang" style="left:26%;top:-9%;rotate:2deg"><img src="img/dok/cuaca.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Cuaca</figcaption></figure>
+    <figure class="dok belakang" style="left:44%;top:93%;rotate:-3deg"><img src="img/dok/tiket.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Tiket Kereta</figcaption></figure>
+    <figure class="dok utama" style="left:74%;top:5%;rotate:4deg"><img src="img/dok/poster.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Poster Acara</figcaption></figure>
+    <figure class="dok" style="left:79%;top:36%;rotate:-3deg"><img src="img/dok/musik.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Pemutar Musik</figcaption></figure>
+    <figure class="dok" style="left:73%;top:67%;rotate:4deg"><img src="img/dok/grafik.webp" width="960" height="640" alt="" loading="lazy" decoding="async"><figcaption><svg class="i"><use href="#i-kunci"/></svg>Laporan</figcaption></figure>
+    <div class="pagar" id="pagar"><b>Aplikasi Kopi</b><img src="img/kopi-11.webp" width="640" height="1194" alt="" loading="lazy" decoding="async"></div>
+    <b class="cap" id="cap"></b>
+    <div class="kursor" id="gem2"><svg viewBox="0 0 40 46"><use href="#kursor"/></svg><b>Gemini</b></div>
   </div>
 </section>
 
-<section class="macet" id="macet">
+<section class="pasang lebar" id="pasang">
+  <div class="teks">
+    <h2>Setup sekali, sesudah itu cukup Start dan Stop</h2>
+    <div class="siap">
+      <b>Siapkan dulu</b>
+      <ul>
+        <li><svg class="i" aria-hidden="true"><use href="#i-cek"/></svg><span>Windows dengan FigCraft</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-cek"/></svg><span><a href="https://nodejs.org">Node.js</a> 20 atau lebih baru</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-cek"/></svg><span>Akun Cloudflare gratis</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-cek"/></svg><span>Gemini Web yang punya menu Aplikasi Terhubung</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="langkah">
+    <article>
+      <div class="muka" aria-hidden="true"><img class="latar" src="img/lembar/setup.webp" width="1040" height="520" alt="" loading="lazy" decoding="async">
+        <div class="konsol"><b>Setup FigCraft -&gt; Gemini Web (relay)</b><pre> <i>SETUP SELESAI. Tinggal connect Gemini sekali.</i>
+
+Connect Gemini (sekali saja):
+  1. Gemini Web -&gt; Setelan -&gt; Kecerdasan Personal -&gt;
+     Aplikasi Terhubung -&gt; + Kustom
+  2. URL Server MCP: <mark>https://figcraft-relay.dewi.workers.dev/mcp</mark>
+  3. Client ID dan Client Secret: kosongkan
+  4. Berikutnya -&gt; halaman approve -&gt; masukkan password</pre></div></div>
+      <h3>Setup</h3>
+      <p>Klik dua kali <b><svg class="i" aria-hidden="true"><use href="#i-bat"/></svg>Setup-FigCraft-Relay.bat</b> sekali saja di awal.</p>
+      <ol>
+        <li><span>Download ZIP dari <a href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">halaman Releases</a>, lalu ekstrak.</span><button type="button" data-t="33">0:33</button></li>
+        <li><span>Jalankan Setup. Ia memasang relay di akun Cloudflare kamu dan meminta satu password admin.</span><button type="button" data-t="43">0:43</button></li>
+        <li><span>Salin alamat yang berakhiran /mcp begitu Setup selesai.</span><button type="button" data-t="75.5">1:15</button></li>
+        <li><span>Di Gemini Web: Setelan, Kecerdasan Personal, Aplikasi Terhubung, +&nbsp;Kustom. Tempel alamatnya, setujui dengan password tadi.</span><button type="button" data-t="84">1:24</button></li>
+      </ol>
+    </article>
+    <article>
+      <div class="muka" aria-hidden="true"><img class="latar" src="img/lembar/start.webp" width="1040" height="520" alt="" loading="lazy" decoding="async">
+        <div class="konsol"><b>Start FigCraft -&gt; Gemini Web (relay)</b><pre><u>==&gt; Pilih SATU dokumen yang boleh diedit Gemini</u>
+
+      1. Poster Acara
+      2. Aplikasi Kopi
+    Nomor dokumen (belum ada di daftar? buka di FigCraft, lalu Enter): 2
+    Dokumen izin: Aplikasi Kopi
+
+ <i>SIAP. Gemini bisa memakai connector FigCraft yang sama.</i></pre></div></div>
+      <h3>Start</h3>
+      <p>Klik dua kali <b><svg class="i" aria-hidden="true"><use href="#i-bat"/></svg>Start-FigCraft-Relay.bat</b> setiap mau dipakai.</p>
+      <ol>
+        <li><span>FigCraft terbuka. Ketik nomor dokumen yang boleh diedit, lalu tunggu SIAP.</span><button type="button" data-t="119">1:59</button></li>
+        <li><span>Di chat baru Gemini, ketik @ dan pilih konektor FigCraft.</span><button type="button" data-t="148">2:28</button></li>
+        <li><span>Tulis permintaanmu. Hasilnya langsung muncul di FigCraft.</span><button type="button" data-t="155">2:35</button></li>
+      </ol>
+    </article>
+    <article>
+      <div class="muka" aria-hidden="true"><img class="latar" src="img/lembar/stop.webp" width="1040" height="520" alt="" loading="lazy" decoding="async">
+        <div class="konsol"><b>Stop FigCraft -&gt; Gemini Web (relay)</b><pre>Mematikan sesi FigCraft -&gt; Gemini (relay)...
+  Relay client (PID 14820, node) dimatikan.
+  Supergateway (PID 9124, cmd) dimatikan.
+Selesai. Gemini tidak bisa edit lagi sampai Start berikutnya.
+FigCraft dibiarkan terbuka.
+
+Press any key to continue . . .</pre></div></div>
+      <h3>Stop</h3>
+      <p>Klik dua kali <b><svg class="i" aria-hidden="true"><use href="#i-bat"/></svg>Stop-FigCraft-Relay.bat</b> kalau sudah selesai.</p>
+      <ul>
+        <li><span>Gemini langsung tidak bisa mengedit lagi.</span><button type="button" data-t="194">3:14</button></li>
+        <li><span>FigCraft dan dokumenmu tetap terbuka.</span></li>
+        <li><span>Besok cukup Start lagi. Alamat dan konektornya tetap sama.</span></li>
+      </ul>
+    </article>
+  </div>
+
+  <div class="tonton">
+    <figure class="film" id="video">
+      <img class="latar" src="img/lembar/video.webp" width="1440" height="1120" alt="" loading="lazy" decoding="async">
+      <div class="pemutar">
+      <video id="v" controls playsinline preload="metadata" poster="img/video.jpg" width="1920" height="1080" aria-label="Video tutorial, 3 menit 53 detik, tanpa suara">
+        <source src="tutorial.mp4" type="video/mp4">
+      </video>
+      <div class="bab" id="bab" role="group" aria-label="Bab video"></div>
+      <noscript><a href="tutorial.mp4">Buka video tutorial</a></noscript>
+      </div>
+    </figure>
+    <p>3 menit 53 detik, tanpa suara, penjelasannya tertulis di layar. Klik waktu di tiap langkah untuk melompat ke bagiannya.</p>
+  </div>
+</section>
+
+<section class="ingat">
+  <img class="latar" src="img/lembar/ingat.webp" width="2880" height="1520" alt="" loading="lazy" decoding="async">
+  <svg class="tepi atasnya" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0-1H1440V22C1180 104 900 96 640 58S210 26 0 92Z"/></svg>
+  <div class="lebar">
+    <h2>Di dalam pagar, Gemini bebas</h2>
+    <ul>
+      <li>Di dokumen yang kamu pilih, Gemini bisa mengubah hampir semuanya, <b>termasuk menghapus</b>. Mulai dengan dokumen percobaan, dan simpan salinannya.</li>
+      <li>Isi dokumen yang dibaca Gemini lewat relay di akun Cloudflare kamu sendiri. <b>Jangan memakai relay milik orang lain.</b></li>
+      <li>Siapa pun yang tahu <b>password admin</b> bisa mengedit dokumen itu selama Start jalan. Kalau bocor, jalankan Setup lagi untuk menggantinya.</li>
+    </ul>
+  </div>
+  <svg class="tepi" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C260 116 520 100 800 62S1230 16 1440 74V121H0Z"/></svg>
+</section>
+
+<section class="macet lebar" id="macet">
   <h2>Kalau macet</h2>
   <dl>
     <div><dt>Windows memperingatkan file .bat</dt><dd>Pilih Run, atau More info lalu Run anyway.</dd></div>
@@ -152,19 +308,22 @@
 </main>
 
 <footer>
-  <i class="g t1"></i><i class="g t2"></i><i class="g d1"></i><i class="g d2"></i>
-  <p>Gratis dan open source, lisensi MIT.</p>
-  <a href="https://github.com/firnassw/figcraft-gemini-bridge">Kode di GitHub</a>
-  <a href="https://github.com/firnassw/figcraft-gemini-bridge#readme">README (Inggris)</a>
-  <a href="#video">Tonton lagi videonya</a>
-  <a class="unduh" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
-  <a href="https://github.com/firnassw/figcraft-gemini-bridge/issues">Laporkan masalah</a>
-  <p>Semua contoh desain di halaman ini dibuat di FigCraft.</p>
-  <a href="#awal">Kembali ke atas</a>
-  <p>Proyek independen, bukan milik Google atau FigCraft.</p>
+  <img class="latar" src="img/lembar/kaki.webp" width="2880" height="1640" alt="" loading="lazy" decoding="async">
+  <div class="lebar">
+    <div class="tutup">
+      <p>Gratis dan open source, lisensi MIT</p>
+      <a class="tombol" href="https://github.com/firnassw/figcraft-gemini-bridge/releases/latest">Download ZIP</a>
+    </div>
+    <ul>
+      <li><a href="https://github.com/firnassw/figcraft-gemini-bridge">Kode di GitHub</a></li>
+      <li><a href="https://github.com/firnassw/figcraft-gemini-bridge#readme">README (Inggris)</a></li>
+      <li><a href="https://github.com/firnassw/figcraft-gemini-bridge/issues">Laporkan masalah</a></li>
+      <li><a href="#video">Tonton lagi videonya</a></li>
+    </ul>
+    <small>Proyek independen, bukan milik Google atau FigCraft. Contoh desain dan isi jendela di halaman ini ilustrasi.</small>
+  </div>
 </footer>
 
-<div class="kursor kamu" id="kamu" aria-hidden="true"><b>Kamu</b></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
