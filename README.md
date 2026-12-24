@@ -2,9 +2,9 @@
 
 Edit one chosen FigCraft document from Gemini Web.
 
-**Website:** <https://firnassw.github.io/figcraft-gemini-bridge/> (Indonesian)
+**Website:** <https://figcraft-gemini-bridge.vercel.app/> (Indonesian)
 
-[![Watch the tutorial, 3:53. On-screen text in Indonesian, no sound.](docs/img/tonton.jpg)](https://firnassw.github.io/figcraft-gemini-bridge/#video)
+[![Watch the tutorial, 3:53. On-screen text in Indonesian, no sound.](docs/img/tonton.jpg)](https://figcraft-gemini-bridge.vercel.app/#video)
 
 You deploy a small relay to your own free Cloudflare account, connect
 Gemini to it once, and after that each session is one click: **Start**,
